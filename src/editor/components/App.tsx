@@ -145,19 +145,9 @@ class App extends React.Component<Props, State> {
   componentDidMount() {
     const {
       settings: { accessToken, gistId },
-      snippets: { data },
+      snippets: { data, loading, error },
     } = this.props;
-    if (!data && accessToken && gistId) {
-      this.props.loadSnippets();
-    }
-  }
-
-  componentDidUpdate() {
-    const {
-      settings: { accessToken, gistId },
-      snippets: { data, loading },
-    } = this.props;
-    if (!data && !loading && accessToken && gistId) {
+    if (!data && !loading && !error && accessToken && gistId) {
       this.props.loadSnippets();
     }
   }
@@ -179,7 +169,7 @@ class App extends React.Component<Props, State> {
 
   render() {
     return (
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[this.choosePage()]}>
         <AnimatedSwitch
           atEnter={{ opacity: 0 }}
           atLeave={{ opacity: 0 }}

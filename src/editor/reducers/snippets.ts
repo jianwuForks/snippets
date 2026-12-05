@@ -208,7 +208,7 @@ const snippets = (state = defaultState, action: AnyAction): SnippetsState => {
           };
     case settingsActions.types.gistId:
     case settingsActions.types.accessToken:
-      return update({ error: null, data: null });
+      return update({ loading: false, error: null, data: null });
     default:
       return state;
   }

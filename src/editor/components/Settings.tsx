@@ -56,6 +56,7 @@ type Props = {
 type State = {
   showAccessToken: boolean;
   initialAccessToken: string | false;
+  initialGistId: string | false;
 };
 
 class Settings extends React.Component<Props & RouteComponentProps, State> {
@@ -66,11 +67,18 @@ class Settings extends React.Component<Props & RouteComponentProps, State> {
     this.state = {
       showAccessToken: false,
       initialAccessToken: props.settings.accessToken,
+      initialGistId: props.settings.gistId,
     };
   }
 
   handleBackButton = () => {
-    if (this.state.initialAccessToken !== this.props.settings.accessToken) {
+    const { accessToken, gistId } = this.props.settings;
+    if (
+      (this.state.initialAccessToken !== accessToken ||
+        this.state.initialGistId !== gistId) &&
+      accessToken &&
+      gistId
+    ) {
       this.props.loadSnippets();
     }
     this.props.history.push(pages.MAIN);

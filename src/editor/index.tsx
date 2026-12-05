@@ -93,8 +93,11 @@ export default (
   editorId: string,
   store = chromeReduxStore()
 ) => {
-  // Ignore the first event; the store will be empty
+  // Wait until the store state (including settings) is populated
   const unsubscribe = store.subscribe(() => {
+    if (!store.getState().settings) {
+      return;
+    }
     unsubscribe();
     const root = document.querySelector(".root");
     ReactDOM.render(

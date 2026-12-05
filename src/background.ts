@@ -13,10 +13,19 @@ import settingsMiddleware from "./editor/middleware/settings";
 import rootReducer, { RootState } from "./editor/reducers";
 import { defaultState as defaultSettings } from "./editor/reducers/settings";
 
-const chromeSyncStorageSetMerge = async (newStorage: any) => {
-  const storage = await chrome.storage.sync.get();
-  const mergedValue = R.mergeDeepRight(storage, newStorage);
-  await chrome.storage.sync.set(mergedValue);
+let storageWriteQueue: Promise<void> = Promise.resolve();
+
+const chromeSyncStorageSetMerge = (newStorage: {
+  settings: Record<string, any>;
+}) => {
+  storageWriteQueue = storageWriteQueue
+    .catch(() => undefined)
+    .then(async () => {
+      const { settings } = await chrome.storage.sync.get({ settings: {} });
+      const mergedSettings = R.mergeDeepRight(settings, newStorage.settings);
+      await chrome.storage.sync.set({ settings: mergedSettings });
+    });
+  return storageWriteQueue;
 };
 
 const settingsStorage = {
@@ -46,11 +55,18 @@ Promise.all([
   chrome.storage.sync.get({ settings: {} }),
   chrome.storage.session.get({ state: {} }),
 ]).then(([{ settings }, { state }]) => {
+  const preloadedState = Object.assign({}, state, {
+    settings: Object.assign({}, defaultSettings, settings),
+  });
+  if (preloadedState.snippets) {
+    preloadedState.snippets = Object.assign({}, preloadedState.snippets, {
+      loading: false,
+      saving: false,
+    });
+  }
   store = createStore(
     rootReducer,
-    Object.assign(state, {
-      settings: Object.assign({}, defaultSettings, settings),
-    }),
+    preloadedState,
     applyMiddleware(
       alias(createAliases(octokit)),
       thunk,
