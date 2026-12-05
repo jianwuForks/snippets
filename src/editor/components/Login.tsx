@@ -18,11 +18,13 @@ type Props = {
 
 type State = {
   accessTokenInput: string;
+  submittedToken: string | null;
 };
 
 class Login extends React.Component<Props & RouteComponentProps, State> {
-  state = {
+  state: State = {
     accessTokenInput: "",
+    submittedToken: null,
   };
 
   handleAccessTokenInput = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -31,17 +33,46 @@ class Login extends React.Component<Props & RouteComponentProps, State> {
     });
   };
 
-  UNSAFE_componentWillReceiveProps({
-    settingsAccessToken: nextAccessToken,
-  }: Props) {
-    const { gistId, settingsAccessToken } = this.props;
-    if (nextAccessToken && nextAccessToken !== settingsAccessToken) {
-      if (gistId) {
-        this.props.loadSnippets();
-        this.props.history.push(pages.MAIN);
-      } else {
-        this.props.history.push(pages.SELECT_GIST);
-      }
+  navigateAfterLogin = () => {
+    if (this.props.history.location.pathname !== pages.LOGIN) {
+      return;
+    }
+    if (this.props.gistId) {
+      this.props.loadSnippets();
+      this.props.history.replace(pages.MAIN);
+    } else {
+      this.props.history.replace(pages.SELECT_GIST);
+    }
+  };
+
+  handleSave = (event?: React.FormEvent) => {
+    if (event) {
+      event.preventDefault();
+    }
+    const token = this.state.accessTokenInput.trim();
+    if (!token) {
+      return;
+    }
+
+    if (token === this.props.settingsAccessToken) {
+      this.navigateAfterLogin();
+      return;
+    }
+
+    this.setState({ submittedToken: token });
+    this.props.accessToken(token);
+  };
+
+  componentDidUpdate(prevProps: Props & RouteComponentProps) {
+    const { settingsAccessToken } = this.props;
+    const { submittedToken } = this.state;
+    if (
+      settingsAccessToken &&
+      (submittedToken
+        ? settingsAccessToken === submittedToken
+        : settingsAccessToken !== prevProps.settingsAccessToken)
+    ) {
+      this.navigateAfterLogin();
     }
   }
 
@@ -62,7 +93,8 @@ class Login extends React.Component<Props & RouteComponentProps, State> {
             Click here to make an access token
           </a>
         </div>
-        <div
+        <form
+          onSubmit={this.handleSave}
           style={{
             display: "flex",
             alignItems: "center",
@@ -76,13 +108,14 @@ class Login extends React.Component<Props & RouteComponentProps, State> {
             style={{ marginRight: "20px" }}
           />
           <Button
+            type="submit"
             variant="contained"
             color="primary"
-            onClick={() => this.props.accessToken(this.state.accessTokenInput)}
+            disabled={!this.state.accessTokenInput.trim()}
           >
             Save
           </Button>
-        </div>
+        </form>
       </div>
     );
   }

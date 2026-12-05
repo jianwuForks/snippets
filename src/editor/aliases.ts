@@ -23,15 +23,48 @@ type Snippet = {
   body: string;
 };
 
+let latestLoadRequestId = 0;
+
+const makeSerializableError = (error: any, context: string): Error => {
+  if (error && typeof error === "object") {
+    error.context = context;
+    if (typeof error.message === "string") {
+      Object.defineProperty(error, "message", {
+        value: error.message,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+    return error;
+  }
+
+  const wrapped: any = new Error(String(error));
+  wrapped.context = context;
+  Object.defineProperty(wrapped, "message", {
+    value: wrapped.message,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  });
+  return wrapped;
+};
+
 const loadSnippets = (octokit: Octokit) => () => (
   dispatch: Dispatch,
   getState: () => RootState
 ) => {
-  const gistId = getState().settings.gistId;
+  const { gistId, accessToken } = getState().settings;
+  if (!accessToken) {
+    return;
+  }
+
   if (!gistId) {
-    const error: any = new Error("Missing Gist ID");
-    error.context = "load snippets";
-    dispatch(loadedSnippets(error));
+    dispatch(
+      loadedSnippets(
+        makeSerializableError(new Error("Missing Gist ID"), "load snippets")
+      )
+    );
     return;
   }
 
@@ -40,11 +73,21 @@ const loadSnippets = (octokit: Octokit) => () => (
     return;
   }
 
+  const requestId = ++latestLoadRequestId;
   dispatch({ type: LOADING_SNIPPETS });
 
   octokit.gists
     .get({ gist_id: gistId })
     .then(({ data: gist }) => {
+      const currentSettings = getState().settings;
+      if (
+        requestId !== latestLoadRequestId ||
+        currentSettings.accessToken !== accessToken ||
+        currentSettings.gistId !== gistId
+      ) {
+        return;
+      }
+
       dispatch(
         loadedSnippets(
           null,
@@ -69,8 +112,16 @@ const loadSnippets = (octokit: Octokit) => () => (
       );
     })
     .catch((error) => {
-      error.context = "load snippets";
-      dispatch(loadedSnippets(error));
+      const currentSettings = getState().settings;
+      if (
+        requestId !== latestLoadRequestId ||
+        currentSettings.accessToken !== accessToken ||
+        currentSettings.gistId !== gistId
+      ) {
+        return;
+      }
+
+      dispatch(loadedSnippets(makeSerializableError(error, "load snippets")));
     });
 };
 
@@ -115,8 +166,7 @@ const saveSnippets = (octokit: Octokit) => () => (
     .update({ gist_id: gistId, files })
     .then(() => dispatch(savedSnippets(null)))
     .catch((error) => {
-      error.context = "save snippets";
-      dispatch(savedSnippets(error));
+      dispatch(savedSnippets(makeSerializableError(error, "save snippets")));
     });
 };
 

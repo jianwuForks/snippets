@@ -29,17 +29,19 @@ type Props = {
 type State = {
   gistType: "new" | "custom";
   gistIdInput: string;
+  submittedGistId: string | null;
   creatingGist: boolean;
   createGistError: Error | undefined;
 };
 
 class SelectGist extends React.Component<Props & RouteComponentProps, State> {
-  state = {
+  state: State = {
     gistType: "new",
     gistIdInput: "",
+    submittedGistId: null,
     creatingGist: false,
     createGistError: undefined,
-  } as State;
+  };
 
   handleGistInput = (event: React.ChangeEvent<HTMLInputElement>) => {
     this.setState({
@@ -71,6 +73,7 @@ class SelectGist extends React.Component<Props & RouteComponentProps, State> {
         if (!gist.id) {
           throw new Error("Invalid response from GitHub");
         }
+        this.setState({ submittedGistId: gist.id });
         this.props.gistId(gist.id);
       })
       .catch((error) => {
@@ -81,20 +84,44 @@ class SelectGist extends React.Component<Props & RouteComponentProps, State> {
       });
   };
 
-  UNSAFE_componentWillReceiveProps({ settingsGistId: nextGistId }: Props) {
-    const { accessToken, settingsGistId } = this.props;
-    if (nextGistId && nextGistId !== settingsGistId) {
-      if (accessToken) {
-        this.props.loadSnippets();
-        this.props.history.push(pages.MAIN);
-      } else {
-        this.props.history.push(pages.LOGIN);
-      }
+  navigateAfterSelect = () => {
+    if (this.props.history.location.pathname !== pages.SELECT_GIST) {
+      return;
+    }
+    if (this.props.accessToken) {
+      this.props.loadSnippets();
+      this.props.history.replace(pages.MAIN);
+    } else {
+      this.props.history.replace(pages.LOGIN);
+    }
+  };
+
+  componentDidUpdate(prevProps: Props & RouteComponentProps) {
+    const { settingsGistId } = this.props;
+    const { submittedGistId } = this.state;
+    if (
+      settingsGistId &&
+      (submittedGistId
+        ? settingsGistId === submittedGistId
+        : settingsGistId !== prevProps.settingsGistId)
+    ) {
+      this.navigateAfterSelect();
     }
   }
 
   loadGist = () => {
-    this.props.gistId(this.state.gistIdInput);
+    const gistId = this.state.gistIdInput.trim();
+    if (!gistId) {
+      return;
+    }
+
+    if (gistId === this.props.settingsGistId) {
+      this.navigateAfterSelect();
+      return;
+    }
+
+    this.setState({ submittedGistId: gistId });
+    this.props.gistId(gistId);
   };
 
   render() {
@@ -149,7 +176,11 @@ class SelectGist extends React.Component<Props & RouteComponentProps, State> {
               onChange={this.handleGistInput}
               style={{ marginRight: "15px", width: "290px" }}
             />
-            <Button color="primary" onClick={this.loadGist}>
+            <Button
+              color="primary"
+              onClick={this.loadGist}
+              disabled={!this.state.gistIdInput.trim()}
+            >
               Continue
             </Button>
           </div>

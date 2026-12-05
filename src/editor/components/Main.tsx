@@ -58,6 +58,16 @@ class Main extends React.Component<Props & RouteComponentProps> {
     this.runSnippet = this.runSnippet.bind(this);
   }
 
+  componentDidMount() {
+    const {
+      settings: { accessToken, gistId },
+      snippets: { data, loading, error },
+    } = this.props;
+    if (!data && !loading && !error && accessToken && gistId) {
+      this.props.loadSnippets();
+    }
+  }
+
   runSnippet(snippetBody: string) {
     const code = `
       try {
@@ -181,7 +191,7 @@ class Main extends React.Component<Props & RouteComponentProps> {
             actionButton="Reset access token"
             onActionButtonClick={() => {
               this.props.accessToken(false);
-              this.props.history.push(pages.LOGIN);
+              this.props.history.replace(pages.LOGIN);
             }}
           />
         );
@@ -194,7 +204,7 @@ class Main extends React.Component<Props & RouteComponentProps> {
             actionButton="Reset Gist ID"
             onActionButtonClick={() => {
               this.props.gistId(false);
-              this.props.history.push(pages.SELECT_GIST);
+              this.props.history.replace(pages.SELECT_GIST);
             }}
           />
         );
@@ -220,11 +230,13 @@ class Main extends React.Component<Props & RouteComponentProps> {
     } else if (snippetsState.error && !snippetsState.data) {
       return this.renderError(snippetsState.error);
     } else if (!snippetsState.data) {
-      if (!this.props.settings.accessToken) {
-        return <Redirect to={pages.LOGIN} />;
-      }
-      if (!this.props.settings.gistId) {
-        return <Redirect to={pages.SELECT_GIST} />;
+      if (this.props.history.location.pathname === pages.MAIN) {
+        if (!this.props.settings.accessToken) {
+          return <Redirect to={pages.LOGIN} />;
+        }
+        if (!this.props.settings.gistId) {
+          return <Redirect to={pages.SELECT_GIST} />;
+        }
       }
       return (
         <ErrorPage
